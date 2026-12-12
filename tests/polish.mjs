@@ -1,0 +1,55 @@
+// Deterministic UI states supplement real-card browser.mjs coverage.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const page=await browser.newPage({viewport:{width:1440,height:1024},timezoneId:'UTC'});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto(process.env.EUFYLER_URL);
+ const real=await page.evaluate(()=>fetch('/api/state').then(r=>r.json()));
+ assert.equal(real.phase,'ready','Run this after the real-card browser test');
+ const lib=real.library,first=lib.intervals[0].start;
+ let fixture={...real,phase:'scanning',library:null,scanCount:10,scanName:'Checking files',scan:{verified:10,bytes:240000000,intervals:[{start:first,end:first+3600000}]}};
+ await page.route('**/api/state',route=>route.fulfill({json:fixture}));
+ await page.reload();await page.getByRole('heading',{name:'Checking recordings'}).waitFor();
+ assert.equal(await page.locator('.date-row').count(),1);
+ assert.match(await page.locator('.overview-total').innerText(),/1h/);
+ fixture.scan.intervals.push({start:first+86400000,end:first+86400000+7200000});fixture.scan.verified=20;fixture.scanCount=20;
+ await page.waitForFunction(()=>document.querySelectorAll('.date-row').length===2);
+ assert.match(await page.locator('.overview-total').innerText(),/3h/);
+ await page.screenshot({path:'.build/screenshots/scan-progress-fixture.png',fullPage:true});
+ const intervals=[...fixture.scan.intervals],recordings=intervals.map((i,n)=>({id:n,...i,bytes:120000000,name:String(n)}));
+ fixture={...fixture,phase:'locked',library:{...lib,intervals,recordings,bytes:240000000}};
+ await page.getByRole('heading',{name:'Unlock recordings'}).waitFor();
+ assert.equal(await page.locator('.date-row').count(),2);
+ assert.match(await page.locator('.overview-total').innerText(),/3h/);
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(()=>document.getAnimations().filter(animation=>animation.effect.getComputedTiming().iterations!==Infinity).every(animation=>animation.playState!=='running'));
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ assert.equal(await page.locator('#scan-overview').isVisible(),true);
+ await page.screenshot({path:'.build/screenshots/mobile-unlock-fixture.png',fullPage:true});
+ await page.setViewportSize({width:1440,height:1024});
+ const event={record:0,start:Math.ceil((first+60000)/1000)*1000,end:Math.ceil((first+90000)/1000)*1000};
+ fixture={...real,library:{...lib,events:[event],unsupportedEvents:2}};
+ await page.getByRole('button',{name:'Export footage',exact:true}).waitFor();
+ assert.equal(await page.locator('.event-marker').count(),1);
+ assert.match(await page.locator('#event-panel').innerText(),/2 event files use formats not yet supported/);
+ await page.locator('.event-list button').click();
+ await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+ assert.match(await page.locator('#selection-summary').innerText(),/30s/);
+ await page.getByRole('button',{name:'Export footage',exact:true}).click();
+ assert.equal(Date.parse((await page.locator('#export-from').inputValue())+'Z'),event.start);
+ assert.equal(Date.parse((await page.locator('#export-to').inputValue())+'Z'),event.end);
+ await page.getByRole('button',{name:'Close export dialog'}).click();
+ await page.getByRole('button',{name:'Clear selection',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'Set end',exact:true}).isDisabled(),true);
+ assert.equal(await page.locator('#range-start').isVisible(),false);
+ // Coverage splits at local midnight and does not double-count duplicate files.
+ const midnight=Date.UTC(2004,0,2,23,30),crossing={start:midnight,end:midnight+7200000};
+ fixture={...real,phase:'locked',library:{...lib,recordings:[crossing],intervals:[crossing]}};
+ await page.reload();await page.getByRole('heading',{name:'Unlock recordings'}).waitFor();
+ assert.equal(await page.locator('.date-row').count(),2);
+ assert.match(await page.locator('.overview-total').innerText(),/2h/);
+ assert.deepEqual(errors,[]);
+ console.log('POLISH CHECKS PASSED: live chart, retained dates, mobile setup, event markers, event range, clear selection, midnight coverage');
+}finally{await browser.close();}

@@ -1,0 +1,16 @@
+{
+  "name": "eufyler-browser-tests",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "scripts": {
+    "test:browser": "node tests/browser.mjs",
+    "test:polish": "node tests/polish.mjs",
+    "test:motion": "node tests/motion.mjs",
+    "test:packaging": "python3 -m unittest discover -s tests -p test_packaging.py",
+    "test:picker": "node tests/picker.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
