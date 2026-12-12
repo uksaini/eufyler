@@ -98,6 +98,19 @@ The application is a self-contained Go executable with an embedded HTML, CSS, an
 
 ## Supported recordings
 
+### Confirmed camera models
+
+Eufyler has been confirmed to decrypt recordings, play footage, and export working MP4 files from these two models:
+
+| Camera | Verified recording types |
+| --- | --- |
+| Eufy IndoorCam C220 | Continuous recordings using the 112-byte-header format |
+| Eufy T8400X | XZYH event recordings, including direct read-only access to its ext4 SD card on macOS |
+
+Verification was performed on Apple silicon macOS. This confirms the recordings tested; other firmware versions or recording modes may use different formats.
+
+### Format support
+
 The current adapter supports:
 
 | Part | Supported format |
