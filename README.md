@@ -1,6 +1,7 @@
 # Eufyler
 
 Eufyler is a small desktop application for viewing and exporting supported encrypted camera SD-card recordings. It opens in your browser and runs entirely on your computer.
+Works with Eufy Security Cameras to decrypt the .dat and various other encryption methods Anker used to stop users viewing normal .mp4 files.
 
 > **Not maintained:** This project has served its purpose for me and is no longer maintained. Feel free to fork it, add features, or adapt it to your needs.
 
